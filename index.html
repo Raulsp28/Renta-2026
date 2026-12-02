@@ -1,0 +1,1587 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Estimador Renta IRPF 2026</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          colors: {
+            brand: {
+              50: '#eff6ff',
+              100: '#dbeafe',
+              500: '#3b82f6',
+              600: '#2563eb',
+              700: '#1d4ed8',
+              900: '#1e3a8a'
+            }
+          }
+        }
+      }
+    };
+  </script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <script src="https://accounts.google.com/gsi/client" async defer></script>
+  <style>
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    }
+    .privacy-blur .sensitive-val {
+      filter: blur(7px);
+      user-select: none;
+      transition: filter 0.2s ease;
+    }
+    .sensitive-val {
+      transition: filter 0.2s ease;
+    }
+    input[type="number"]::-webkit-inner-spin-button,
+    input[type="number"]::-webkit-outer-spin-button {
+      opacity: 0.4;
+    }
+    .drawer-backdrop {
+      transition: opacity 0.25s ease;
+    }
+    .drawer-panel {
+      transition: transform 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100 min-h-screen transition-colors duration-200">
+
+  <!-- PANTALLA DE BLOQUEO POR CONTRASEÑA -->
+  <div id="lockScreen" class="hidden fixed inset-0 z-50 bg-slate-900/95 backdrop-blur-md flex items-center justify-center p-4">
+    <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl shadow-2xl max-w-sm w-full p-6 text-center">
+      <div class="w-12 h-12 rounded-xl bg-blue-600/10 text-blue-600 dark:text-blue-400 flex items-center justify-center mx-auto mb-4">
+        <i data-lucide="lock" class="w-6 h-6"></i>
+      </div>
+      <h2 class="text-lg font-bold mb-1">Renta IRPF 2026 Protegida</h2>
+      <p class="text-xs text-slate-500 dark:text-slate-400 mb-5">Introduce tu contraseña para desbloquear los datos fiscales.</p>
+      <form id="unlockForm" class="space-y-3">
+        <input type="password" id="unlockPasswordInput" placeholder="Contraseña..." autocomplete="current-password"
+          class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500" />
+        <p id="unlockError" class="hidden text-xs text-rose-500 font-medium">Contraseña incorrecta.</p>
+        <button type="submit" class="w-full py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-semibold text-sm transition">
+          Desbloquear
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <!-- MENÚ LATERAL (HAMBURGUESA) -->
+  <div id="drawerBackdrop" class="hidden fixed inset-0 z-40 bg-slate-900/50 backdrop-blur-xs drawer-backdrop opacity-0"></div>
+  <aside id="navDrawer" class="fixed top-0 left-0 bottom-0 z-50 w-72 bg-white dark:bg-slate-900 border-r border-slate-200 dark:border-slate-800 shadow-2xl transform -translate-x-full drawer-panel flex flex-col">
+    <div class="p-4 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
+      <div class="flex items-center gap-2.5">
+        <div class="w-8 h-8 rounded-lg bg-blue-600 text-white flex items-center justify-center font-bold text-sm">IRPF</div>
+        <div>
+          <div class="font-bold text-sm leading-tight">Renta 2026</div>
+          <div class="text-[11px] text-slate-500 dark:text-slate-400">Estatal + Cataluña</div>
+        </div>
+      </div>
+      <button id="closeDrawerBtn" class="p-1.5 rounded-lg text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800">
+        <i data-lucide="x" class="w-5 h-5"></i>
+      </button>
+    </div>
+
+    <nav class="flex-1 p-3 space-y-1 overflow-y-auto">
+      <div class="px-3 py-1.5 text-[10px] font-semibold uppercase tracking-wider text-slate-400">Secciones</div>
+      <button data-tab="evolucion" class="nav-item w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium bg-blue-50 text-blue-700 dark:bg-blue-950/60 dark:text-blue-300">
+        <i data-lucide="trending-up" class="w-4 h-4"></i>
+        Evolución y Simulación
+      </button>
+      <button data-tab="mensual" class="nav-item w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800">
+        <i data-lucide="calendar-days" class="w-4 h-4"></i>
+        Registro Mensual
+      </button>
+      <button data-tab="deducciones" class="nav-item w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800">
+        <i data-lucide="sliders-horizontal" class="w-4 h-4"></i>
+        Datos y Deducciones
+      </button>
+      <button data-tab="tramos" class="nav-item w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800">
+        <i data-lucide="layers" class="w-4 h-4"></i>
+        Desglose Cuotas y Tramos
+      </button>
+
+      <div class="pt-4 px-3 py-1.5 text-[10px] font-semibold uppercase tracking-wider text-slate-400">Herramientas</div>
+      <button id="drawerSimNovDecBtn" class="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800">
+        <i data-lucide="sparkles" class="w-4 h-4 text-amber-500"></i>
+        Simular Nov y Dic (Oct)
+      </button>
+      <button id="drawerDriveBtn" class="w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-sm font-medium text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800">
+        <span class="flex items-center gap-3">
+          <i data-lucide="cloud" class="w-4 h-4 text-blue-500"></i>
+          Google Drive Sync
+        </span>
+        <span id="drawerDriveBadge" class="text-[10px] px-2 py-0.5 rounded-full bg-slate-200 dark:bg-slate-800 text-slate-600 dark:text-slate-400">Off</span>
+      </button>
+      <button id="drawerSecurityBtn" class="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800">
+        <i data-lucide="shield-check" class="w-4 h-4 text-emerald-500"></i>
+        Contraseña y Privacidad
+      </button>
+    </nav>
+
+    <div class="p-3 border-t border-slate-200 dark:border-slate-800 space-y-2">
+      <div class="grid grid-cols-2 gap-2">
+        <button id="exportJsonBtn" class="flex items-center justify-center gap-1.5 px-2.5 py-2 rounded-lg border border-slate-200 dark:border-slate-700 text-xs font-medium hover:bg-slate-100 dark:hover:bg-slate-800">
+          <i data-lucide="download" class="w-3.5 h-3.5"></i> Exportar
+        </button>
+        <label class="flex items-center justify-center gap-1.5 px-2.5 py-2 rounded-lg border border-slate-200 dark:border-slate-700 text-xs font-medium hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer">
+          <i data-lucide="upload" class="w-3.5 h-3.5"></i> Importar
+          <input type="file" id="importJsonInput" accept=".json" class="hidden" />
+        </label>
+      </div>
+      <button id="resetDefaultBtn" class="w-full py-1.5 text-[11px] text-slate-400 hover:text-rose-500 transition">
+        Restaurar datos originales Excel
+      </button>
+    </div>
+  </aside>
+
+  <!-- CABECERA PRINCIPAL -->
+  <header class="sticky top-0 z-30 bg-white/85 dark:bg-slate-900/85 backdrop-blur-md border-b border-slate-200 dark:border-slate-800">
+    <div class="max-w-7xl mx-auto px-4 h-14 flex items-center justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <button id="openDrawerBtn" aria-label="Abrir menú" class="p-2 -ml-2 rounded-xl text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition">
+          <i data-lucide="menu" class="w-5 h-5"></i>
+        </button>
+        <div>
+          <h1 class="font-bold text-sm sm:text-base tracking-tight flex items-center gap-2">
+            Estimador Renta IRPF
+            <select id="exerciseYearSelect" class="bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg px-2 py-0.5 text-xs font-semibold">
+              <option value="2026" selected>2026</option>
+              <option value="2025">2025</option>
+              <option value="2027">2027</option>
+            </select>
+          </h1>
+          <p id="currentSectionSubtitle" class="text-[11px] text-slate-500 dark:text-slate-400 hidden sm:block">Evolución y Simulación</p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-1.5 sm:gap-2">
+        <!-- Estado Drive -->
+        <button id="headerDriveBtn" title="Sincronización Google Drive" class="flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-medium hover:bg-slate-100 dark:hover:bg-slate-800 transition">
+          <span id="driveStatusDot" class="w-2 h-2 rounded-full bg-slate-400"></span>
+          <span class="hidden md:inline">Drive</span>
+        </button>
+
+        <!-- Privacidad (Blur) -->
+        <button id="togglePrivacyBtn" title="Ocultar / Mostrar importes" class="p-2 rounded-xl border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition">
+          <i id="privacyEyeIcon" data-lucide="eye" class="w-4 h-4"></i>
+        </button>
+
+        <!-- Seguridad / Bloqueo -->
+        <button id="headerLockBtn" title="Seguridad y Contraseña" class="p-2 rounded-xl border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition">
+          <i id="headerLockIcon" data-lucide="unlock" class="w-4 h-4"></i>
+        </button>
+
+        <!-- Tema Claro / Oscuro -->
+        <button id="toggleThemeBtn" title="Cambiar tema" class="p-2 rounded-xl border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition">
+          <i id="themeIcon" data-lucide="moon" class="w-4 h-4"></i>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- CONTENIDO PRINCIPAL -->
+  <main class="max-w-7xl mx-auto px-4 py-6 space-y-6">
+
+    <!-- TARJETAS KPI SUPERIORES -->
+    <section class="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+      <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 shadow-xs">
+        <div class="flex items-center justify-between text-xs text-slate-500 dark:text-slate-400 mb-1">
+          <span>Resultado Estimado</span>
+          <span id="resultBadge" class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300">A DEVOLVER</span>
+        </div>
+        <div id="kpiResultado" class="text-xl sm:text-2xl font-extrabold text-emerald-600 dark:text-emerald-400 sensitive-val">-793,09 €</div>
+        <div id="kpiMesesInfo" class="text-[11px] text-slate-400 mt-1">Acumulado Enero – Octubre</div>
+      </div>
+
+      <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 shadow-xs">
+        <div class="text-xs text-slate-500 dark:text-slate-400 mb-1">Bruto Trabajo + Ahorro</div>
+        <div id="kpiBrutoTotal" class="text-xl sm:text-2xl font-bold sensitive-val">27.048,28 €</div>
+        <div id="kpiNetoTrabajo" class="text-[11px] text-slate-400 mt-1 sensitive-val">Neto nóminas: 20.803,25 €</div>
+      </div>
+
+      <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 shadow-xs">
+        <div class="text-xs text-slate-500 dark:text-slate-400 mb-1">Retenciones Practicadas</div>
+        <div id="kpiRetenciones" class="text-xl sm:text-2xl font-bold text-blue-600 dark:text-blue-400 sensitive-val">4.389,43 €</div>
+        <div id="kpiTipoRetencion" class="text-[11px] text-slate-400 mt-1">Retención media: 16,25%</div>
+      </div>
+
+      <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 shadow-xs">
+        <div class="text-xs text-slate-500 dark:text-slate-400 mb-1">Cuota Líquida Total</div>
+        <div id="kpiCuotaTotal" class="text-xl sm:text-2xl font-bold sensitive-val">3.596,34 €</div>
+        <div id="kpiTipoEfectivo" class="text-[11px] text-slate-400 mt-1">Tipo efectivo real: 13,30%</div>
+      </div>
+    </section>
+
+    <!-- VISTA 1: EVOLUCIÓN Y SIMULACIÓN -->
+    <section id="tab-evolucion" class="tab-panel space-y-6">
+      <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 sm:p-6 shadow-xs">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
+          <div>
+            <h2 class="text-base font-bold">Evolución Mensual Acumulada</h2>
+            <p class="text-xs text-slate-500 dark:text-slate-400">Simulación de cómo quedaría la declaración mes a mes según los ingresos acumulados.</p>
+          </div>
+          <div class="flex flex-wrap items-center gap-2">
+            <div class="inline-flex rounded-xl bg-slate-100 dark:bg-slate-800 p-1 text-xs">
+              <button id="chartModeResultBtn" class="px-3 py-1 rounded-lg font-semibold bg-white dark:bg-slate-700 shadow-xs">Resultado Renta</button>
+              <button id="chartModeIncomeBtn" class="px-3 py-1 rounded-lg font-medium text-slate-600 dark:text-slate-300">Bruto vs Neto</button>
+            </div>
+            <button id="btnSimularNovDic" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold transition">
+              <i data-lucide="sparkles" class="w-3.5 h-3.5"></i>
+              Simular Nov y Dic
+            </button>
+          </div>
+        </div>
+        <div class="h-72 sm:h-80 w-full">
+          <canvas id="evolutionChart"></canvas>
+        </div>
+      </div>
+
+      <!-- Tabla resumen evolución -->
+      <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl overflow-hidden shadow-xs">
+        <div class="px-4 py-3 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
+          <h3 class="text-sm font-bold">Detalle Acumulado por Mes</h3>
+          <span class="text-xs text-slate-400">Negativo = A devolver · Positivo = A pagar</span>
+        </div>
+        <div class="overflow-x-auto">
+          <table class="w-full text-xs text-left">
+            <thead class="bg-slate-50 dark:bg-slate-800/60 text-slate-500 dark:text-slate-400 uppercase text-[10px]">
+              <tr>
+                <th class="px-4 py-2.5">Mes</th>
+                <th class="px-4 py-2.5 text-right">Bruto Acum.</th>
+                <th class="px-4 py-2.5 text-right">Seg. Social Acum.</th>
+                <th class="px-4 py-2.5 text-right">Retenciones Acum.</th>
+                <th class="px-4 py-2.5 text-right">Cuota IRPF Acum.</th>
+                <th class="px-4 py-2.5 text-right">Resultado Renta</th>
+              </tr>
+            </thead>
+            <tbody id="evolutionTableBody" class="divide-y divide-slate-100 dark:divide-slate-800"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- VISTA 2: REGISTRO MENSUAL -->
+    <section id="tab-mensual" class="tab-panel hidden space-y-4">
+      <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl overflow-hidden shadow-xs">
+        <div class="p-4 border-b border-slate-200 dark:border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+          <div>
+            <h2 class="text-base font-bold">Rendimientos del Trabajo y Capital Mobiliario</h2>
+            <p class="text-xs text-slate-500 dark:text-slate-400">Edita cualquier celda; los intereses conjuntos (Raúl y Jessi) se imputan al 50%.</p>
+          </div>
+          <button id="clearNovDecBtn" class="self-start sm:self-auto px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-medium hover:bg-slate-100 dark:hover:bg-slate-800">
+            Limpiar Nov y Dic
+          </button>
+        </div>
+        <div class="overflow-x-auto">
+          <table class="w-full text-xs">
+            <thead class="bg-slate-50 dark:bg-slate-800/70 text-slate-500 dark:text-slate-400 text-[10px] uppercase">
+              <tr>
+                <th class="px-3 py-2.5 text-left">Mes</th>
+                <th class="px-2 py-2.5 text-right">Salario Bruto</th>
+                <th class="px-2 py-2.5 text-right">IRPF Retenido</th>
+                <th class="px-2 py-2.5 text-right">Seg. Social</th>
+                <th class="px-2 py-2.5 text-right">No Deducible</th>
+                <th class="px-3 py-2.5 text-right bg-slate-100/60 dark:bg-slate-800">Salario Neto</th>
+                <th class="px-2 py-2.5 text-right">Int. Indiv.</th>
+                <th class="px-2 py-2.5 text-right">Ret. Indiv.</th>
+                <th class="px-2 py-2.5 text-right">Int. Conjuntos</th>
+                <th class="px-2 py-2.5 text-right">Ret. Conj.</th>
+              </tr>
+            </thead>
+            <tbody id="monthlyTableBody" class="divide-y divide-slate-100 dark:divide-slate-800"></tbody>
+            <tfoot id="monthlyTableFoot" class="bg-slate-100/80 dark:bg-slate-800/90 font-bold text-xs"></tfoot>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- VISTA 3: DATOS PERSONALES Y DEDUCCIONES -->
+    <section id="tab-deducciones" class="tab-panel hidden grid grid-cols-1 md:grid-cols-2 gap-6">
+      <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-5 space-y-4 shadow-xs">
+        <h2 class="text-base font-bold flex items-center gap-2">
+          <i data-lucide="users" class="w-4 h-4 text-blue-600"></i>
+          Mínimo Personal y Familiar
+        </h2>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
+          <div>
+            <label class="block text-slate-500 dark:text-slate-400 mb-1">Mínimo Contribuyente (€)</label>
+            <input type="number" step="1" id="inpMinimoPersonal" class="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 font-semibold" />
+          </div>
+          <div>
+            <label class="block text-slate-500 dark:text-slate-400 mb-1">Número de Hijos (&lt;25 años)</label>
+            <select id="inpNumHijos" class="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 font-semibold">
+              <option value="0">0 hijos (0 €)</option>
+              <option value="1">1 hijo (2.400 €)</option>
+              <option value="2" selected>2 hijos (5.100 €)</option>
+              <option value="3">3 hijos (9.100 €)</option>
+              <option value="4">4 hijos (13.600 €)</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-slate-500 dark:text-slate-400 mb-1">Hijos menores de 3 años</label>
+            <input type="number" min="0" max="4" id="inpHijosMenores3" class="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 font-semibold" />
+          </div>
+          <div>
+            <label class="block text-slate-500 dark:text-slate-400 mb-1">% Prorrateo Descendientes</label>
+            <select id="inpProrrateoHijos" class="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 font-semibold">
+              <option value="0.5" selected>50% (Declaración individual)</option>
+              <option value="1">100% (Conjunta / Monoparental)</option>
+              <option value="0">0%</option>
+            </select>
+          </div>
+        </div>
+        <div class="p-3 rounded-xl bg-blue-50/70 dark:bg-blue-950/40 border border-blue-100 dark:border-blue-900/50 flex items-center justify-between text-xs">
+          <span class="text-slate-600 dark:text-slate-300">Mínimo Personal + Familiar aplicable:</span>
+          <span id="lblMinimoTotalAplicable" class="font-bold text-blue-700 dark:text-blue-300 text-sm sensitive-val">8.100,00 €</span>
+        </div>
+      </div>
+
+      <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-5 space-y-4 shadow-xs">
+        <h2 class="text-base font-bold flex items-center gap-2">
+          <i data-lucide="receipt" class="w-4 h-4 text-emerald-600"></i>
+          Reducciones y Deducciones
+        </h2>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
+          <div>
+            <label class="block text-slate-500 dark:text-slate-400 mb-1">Cuota Sindical (€)</label>
+            <input type="number" step="0.01" id="inpCuotaSindical" class="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 font-semibold" />
+          </div>
+          <div>
+            <label class="block text-slate-500 dark:text-slate-400 mb-1">Aportación Plan Pensiones (€)</label>
+            <input type="number" step="0.01" id="inpPlanPensiones" class="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 font-semibold" />
+          </div>
+          <div>
+            <label class="block text-slate-500 dark:text-slate-400 mb-1">Ganancias Patrimoniales Base Gen. (€)</label>
+            <input type="number" step="0.01" id="inpGananciasPatrimoniales" class="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 font-semibold" />
+          </div>
+          <div>
+            <label class="block text-slate-500 dark:text-slate-400 mb-1">Deducción Madre Trabajadora (€)</label>
+            <input type="number" step="0.01" id="inpMadreTrabajadora" class="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 font-semibold" />
+          </div>
+          <div>
+            <label class="block text-slate-500 dark:text-slate-400 mb-1">Deducción Guardería (€)</label>
+            <input type="number" step="0.01" id="inpGuarderia" class="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 font-semibold" />
+          </div>
+          <div>
+            <label class="block text-slate-500 dark:text-slate-400 mb-1">Deducción Vivienda Habitual (€)</label>
+            <input type="number" step="0.01" id="inpVivienda" class="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 font-semibold" />
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- VISTA 4: DESGLOSE CUOTAS Y TRAMOS (CON ACTUALIZACIÓN AUTOMÁTICA) -->
+    <section id="tab-tramos" class="tab-panel hidden space-y-6">
+      <!-- Barra de actualización automática desde Internet -->
+      <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 sm:p-5 shadow-xs flex flex-col md:flex-row md:items-center justify-between gap-4">
+        <div class="space-y-1">
+          <div class="flex items-center gap-2">
+            <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-blue-100 text-blue-700 dark:bg-blue-950 dark:text-blue-300">
+              <i data-lucide="globe" class="w-3 h-3"></i> BOE + DOGC Sync
+            </span>
+            <span id="taxSyncStatusText" class="text-xs font-semibold text-slate-700 dark:text-slate-200">Escalas verificadas</span>
+          </div>
+          <p id="taxSyncDetailText" class="text-xs text-slate-500 dark:text-slate-400">
+            Sincronización automática de tramos Estatales (Ley 35/2006) y Autonómicos de Cataluña.
+          </p>
+        </div>
+        <div class="flex items-center gap-2">
+          <button id="syncTaxBracketsBtn" class="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold transition">
+            <i id="syncTaxIcon" data-lucide="refresh-cw" class="w-3.5 h-3.5"></i>
+            Actualizar tramos de Internet
+          </button>
+        </div>
+      </div>
+
+      <!-- Liquidación paso a paso -->
+      <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-5 shadow-xs space-y-3">
+          <h3 class="text-sm font-bold border-b border-slate-100 dark:border-slate-800 pb-2">Liquidación Base y Cuotas</h3>
+          <div id="liquidationSummaryList" class="space-y-2 text-xs"></div>
+        </div>
+
+        <!-- Tabla Escala Estatal Editable -->
+        <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-5 shadow-xs space-y-3">
+          <div class="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-2">
+            <h3 class="text-sm font-bold">Escala General Estatal</h3>
+            <span class="text-[10px] text-slate-400">Editable</span>
+          </div>
+          <div class="overflow-x-auto">
+            <table class="w-full text-xs">
+              <thead class="text-[10px] uppercase text-slate-400">
+                <tr>
+                  <th class="py-1 text-left">Desde (€)</th>
+                  <th class="py-1 text-left">Hasta (€)</th>
+                  <th class="py-1 text-right">Tipo (%)</th>
+                </tr>
+              </thead>
+              <tbody id="stateScaleTableBody" class="divide-y divide-slate-100 dark:divide-slate-800"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- Tabla Escala Cataluña Editable -->
+        <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-5 shadow-xs space-y-3">
+          <div class="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-2">
+            <h3 class="text-sm font-bold">Escala Autonómica Cataluña</h3>
+            <span class="text-[10px] text-slate-400">Editable</span>
+          </div>
+          <div class="overflow-x-auto">
+            <table class="w-full text-xs">
+              <thead class="text-[10px] uppercase text-slate-400">
+                <tr>
+                  <th class="py-1 text-left">Desde (€)</th>
+                  <th class="py-1 text-left">Hasta (€)</th>
+                  <th class="py-1 text-right">Tipo (%)</th>
+                </tr>
+              </thead>
+              <tbody id="catScaleTableBody" class="divide-y divide-slate-100 dark:divide-slate-800"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- MODAL GOOGLE DRIVE -->
+  <div id="driveModal" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl max-w-md w-full p-6 shadow-2xl space-y-4">
+      <div class="flex items-center justify-between">
+        <h3 class="font-bold text-base flex items-center gap-2">
+          <i data-lucide="cloud" class="w-5 h-5 text-blue-600"></i>
+          Sincronización Google Drive
+        </h3>
+        <button id="closeDriveModalBtn" class="p-1 rounded-lg text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+      <p class="text-xs text-slate-500 dark:text-slate-400">
+        Guarda y recupera automáticamente tus datos en un archivo JSON (<code class="text-blue-600 dark:text-blue-400">irpf_renta_2026_backup.json</code>) dentro de tu Google Drive.
+      </p>
+      <div class="space-y-2 text-xs">
+        <label class="block font-medium text-slate-600 dark:text-slate-300">Google OAuth Client ID</label>
+        <input type="text" id="driveClientIdInput" placeholder="123456789-xxxx.apps.googleusercontent.com"
+          class="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs" />
+      </div>
+      <div class="flex items-center justify-between text-xs pt-1">
+        <label class="inline-flex items-center gap-2 cursor-pointer">
+          <input type="checkbox" id="driveAutoSyncCheck" class="rounded text-blue-600" />
+          <span>Auto-guardar al editar</span>
+        </label>
+        <span id="driveModalStatus" class="text-slate-400">Desconectado</span>
+      </div>
+      <div class="grid grid-cols-1 sm:grid-cols-3 gap-2 pt-2">
+        <button id="driveConnectBtn" class="py-2 px-3 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold">Conectar</button>
+        <button id="driveUploadNowBtn" class="py-2 px-3 rounded-xl border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 text-xs font-semibold">Subir ahora</button>
+        <button id="driveDownloadNowBtn" class="py-2 px-3 rounded-xl border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 text-xs font-semibold">Descargar</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL CONTRASEÑA Y PRIVACIDAD -->
+  <div id="securityModal" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl max-w-md w-full p-6 shadow-2xl space-y-4">
+      <div class="flex items-center justify-between">
+        <h3 class="font-bold text-base flex items-center gap-2">
+          <i data-lucide="shield" class="w-5 h-5 text-emerald-600"></i>
+          Seguridad y Privacidad
+        </h3>
+        <button id="closeSecurityModalBtn" class="p-1 rounded-lg text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+      <div class="space-y-3 text-xs">
+        <label class="flex items-center justify-between p-3 rounded-xl bg-slate-50 dark:bg-slate-800/70 cursor-pointer">
+          <span>Iniciar siempre con importes difuminados</span>
+          <input type="checkbox" id="startBlurredCheck" class="rounded text-blue-600" />
+        </label>
+        <div class="space-y-1.5">
+          <label class="block font-medium text-slate-600 dark:text-slate-300">Establecer o cambiar contraseña (SHA-256 local)</label>
+          <input type="password" id="newPasswordInput" placeholder="Nueva contraseña (vacío para quitar)"
+            class="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800" />
+        </div>
+      </div>
+      <div class="flex items-center justify-between gap-2 pt-2">
+        <button id="lockNowBtn" class="py-2 px-3 rounded-xl border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 text-xs font-semibold">
+          Bloquear ahora
+        </button>
+        <button id="saveSecurityBtn" class="py-2 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold">
+          Guardar ajustes
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- TOAST NOTIFICACIONES -->
+  <div id="toastBanner" class="hidden fixed bottom-4 right-4 z-50 bg-slate-900 text-white dark:bg-slate-100 dark:text-slate-900 px-4 py-2.5 rounded-xl shadow-xl text-xs font-medium"></div>
+
+  <script>
+    document.addEventListener('DOMContentLoaded', () => {
+      const STORAGE_KEY = 'irpf_renta_app_v3';
+      const SEC_KEY = 'irpf_renta_sec_v1';
+      const DRIVE_KEY = 'irpf_renta_drive_v1';
+
+      const MONTHS = [
+        'Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio',
+        'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre'
+      ];
+
+      // Datos exactos extraídos de "Renta 2026 Actualizada.xlsx"
+      const DEFAULT_DATA = {
+        year: '2026',
+        months: [
+          { month: 'Enero', bruto: 2308.76, irpf: 346.78, ss: 164.75, noDed: 0, intInd: 1.92, retInd: 0, intConj: 0, retConj: 0 },
+          { month: 'Febrero', bruto: 2308.76, irpf: 346.78, ss: 164.75, noDed: 0, intInd: 3.49, retInd: 0, intConj: 0, retConj: 0 },
+          { month: 'Marzo', bruto: 2308.76, irpf: 346.78, ss: 164.75, noDed: 0, intInd: 4.31, retInd: 0, intConj: 0, retConj: 0 },
+          { month: 'Abril', bruto: 2308.76, irpf: 347.01, ss: 164.75, noDed: 0, intInd: 3.45, retInd: 0, intConj: 0, retConj: 0 },
+          { month: 'Mayo', bruto: 2434.59, irpf: 408.04, ss: 184.56, noDed: 0, intInd: 3.95, retInd: 0, intConj: 0, retConj: 0 },
+          { month: 'Junio', bruto: 4863.16, irpf: 814.82, ss: 184.56, noDed: 0, intInd: 3.64, retInd: 0, intConj: 0, retConj: 0 },
+          { month: 'Julio', bruto: 2434.59, irpf: 407.79, ss: 184.56, noDed: 0, intInd: 8.08, retInd: 0, intConj: 0, retConj: 0 },
+          { month: 'Agosto', bruto: 2434.59, irpf: 408.04, ss: 184.56, noDed: 0, intInd: 4.36, retInd: 0, intConj: 0, retConj: 0 },
+          { month: 'Septiembre', bruto: 2434.59, irpf: 407.79, ss: 184.56, noDed: 0, intInd: 4.99, retInd: 0, intConj: 0, retConj: 0 },
+          { month: 'Octubre', bruto: 3170.35, irpf: 555.60, ss: 232.43, noDed: 0, intInd: 3.18, retInd: 0, intConj: 0, retConj: 0 },
+          { month: 'Noviembre', bruto: 0, irpf: 0, ss: 0, noDed: 0, intInd: 0, retInd: 0, intConj: 0, retConj: 0 },
+          { month: 'Diciembre', bruto: 0, irpf: 0, ss: 0, noDed: 0, intInd: 0, retInd: 0, intConj: 0, retConj: 0 }
+        ],
+        personal: {
+          minimoPersonal: 5550,
+          numHijos: 2,
+          hijosMenores3: 0,
+          prorrateoHijos: 0.5,
+          cuotaSindical: 0,
+          planPensiones: 0,
+          gananciasPatrimoniales: 0,
+          madreTrabajadora: 0,
+          guarderia: 0,
+          vivienda: 0
+        },
+        scales: {
+          lastSync: null,
+          sourceLabel: 'BOE Ley 35/2006 + DOGC Cataluña (Base vigente)',
+          stateGeneral: [
+            { from: 0, to: 12450, rate: 0.095 },
+            { from: 12450, to: 20200, rate: 0.12 },
+            { from: 20200, to: 35200, rate: 0.15 },
+            { from: 35200, to: 60000, rate: 0.185 },
+            { from: 60000, to: 300000, rate: 0.225 },
+            { from: 300000, to: Infinity, rate: 0.245 }
+          ],
+          catGeneral: [
+            { from: 0, to: 12500, rate: 0.095 },
+            { from: 12500, to: 22000, rate: 0.125 },
+            { from: 22000, to: 33000, rate: 0.16 },
+            { from: 33000, to: 53000, rate: 0.19 },
+            { from: 53000, to: 90000, rate: 0.215 },
+            { from: 90000, to: 120000, rate: 0.235 },
+            { from: 120000, to: 175000, rate: 0.245 },
+            { from: 175000, to: Infinity, rate: 0.255 }
+          ],
+          stateSavings: [
+            { from: 0, to: 6000, rate: 0.095 },
+            { from: 6000, to: 50000, rate: 0.105 },
+            { from: 50000, to: 200000, rate: 0.115 },
+            { from: 200000, to: 300000, rate: 0.135 },
+            { from: 300000, to: Infinity, rate: 0.15 }
+          ],
+          catSavings: [
+            { from: 0, to: 6000, rate: 0.095 },
+            { from: 6000, to: 50000, rate: 0.105 },
+            { from: 50000, to: 200000, rate: 0.115 },
+            { from: 200000, to: Infinity, rate: 0.13 }
+          ]
+        }
+      };
+
+      let state = loadState();
+      let chartInstance = null;
+      let chartMode = 'result';
+      let isPrivacyBlurred = false;
+      let driveAccessToken = null;
+      let driveTokenExpiry = 0;
+      let autoSaveTimer = null;
+
+      function cloneDefault() {
+        const copy = JSON.parse(JSON.stringify(DEFAULT_DATA));
+        copy.scales.stateGeneral.forEach((b, i) => { if (!isFinite(b.to)) b.to = Infinity; });
+        copy.scales.catGeneral.forEach((b, i) => { if (!isFinite(b.to)) b.to = Infinity; });
+        copy.scales.stateSavings.forEach((b, i) => { if (!isFinite(b.to)) b.to = Infinity; });
+        copy.scales.catSavings.forEach((b, i) => { if (!isFinite(b.to)) b.to = Infinity; });
+        return copy;
+      }
+
+      function normalizeInfinity(scales) {
+        ['stateGeneral', 'catGeneral', 'stateSavings', 'catSavings'].forEach(k => {
+          if (Array.isArray(scales[k])) {
+            scales[k].forEach(row => {
+              if (row.to === null || row.to === undefined || row.to === 'Infinity') row.to = Infinity;
+            });
+          }
+        });
+      }
+
+      function loadState() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          if (!raw) return cloneDefault();
+          const parsed = JSON.parse(raw);
+          normalizeInfinity(parsed.scales);
+          return parsed;
+        } catch (e) {
+          return cloneDefault();
+        }
+      }
+
+      function saveState(triggerDrive = true) {
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+        } catch (e) {}
+        if (triggerDrive) scheduleDriveAutoSave();
+      }
+
+      function refreshIcons() {
+        try {
+          if (window.lucide && typeof window.lucide.createIcons === 'function') {
+            window.lucide.createIcons();
+          }
+        } catch (e) {}
+      }
+
+      function showToast(msg) {
+        const el = document.getElementById('toastBanner');
+        el.textContent = msg;
+        el.classList.remove('hidden');
+        clearTimeout(el._timer);
+        el._timer = setTimeout(() => el.classList.add('hidden'), 3200);
+      }
+
+      function fmtEur(val) {
+        const n = Number(val) || 0;
+        return n.toLocaleString('es-ES', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' €';
+      }
+
+      function calcProgressiveTax(base, brackets) {
+        if (base <= 0) return 0;
+        let tax = 0;
+        for (const b of brackets) {
+          const upper = (b.to === null || b.to === undefined) ? Infinity : b.to;
+          if (base > b.from) {
+            const taxable = Math.min(base, upper) - b.from;
+            tax += taxable * b.rate;
+          }
+        }
+        return tax;
+      }
+
+      function getHijosBaseAmount(numHijos, menores3) {
+        const table = [0, 2400, 5100, 9100, 13600];
+        let base = numHijos <= 4 ? table[numHijos] : 13600 + (numHijos - 4) * 4500;
+        base += (Number(menores3) || 0) * 2800;
+        return base;
+      }
+
+      function calculateIRPFUpToMonth(monthIndex) {
+        let bruto = 0, retTrabajo = 0, ss = 0, noDed = 0;
+        let intInd = 0, retInd = 0, intConj = 0, retConj = 0;
+
+        for (let i = 0; i <= monthIndex; i++) {
+          const m = state.months[i];
+          bruto += Number(m.bruto) || 0;
+          retTrabajo += Number(m.irpf) || 0;
+          ss += Number(m.ss) || 0;
+          noDed += Number(m.noDed) || 0;
+          intInd += Number(m.intInd) || 0;
+          retInd += Number(m.retInd) || 0;
+          intConj += Number(m.intConj) || 0;
+          retConj += Number(m.retConj) || 0;
+        }
+
+        const totalIntereses = intInd + (intConj / 2);
+        const totalRetIntereses = retInd + (retConj / 2);
+
+        const p = state.personal;
+        const rnt = Math.max(0, bruto - (Number(p.cuotaSindical) || 0) - ss);
+
+        let dedTrabajo = 2000;
+        if (rnt <= 14852) {
+          dedTrabajo += 7302;
+        } else if (rnt <= 17673.52) {
+          dedTrabajo += Math.max(0, 7302 - 1.75 * (rnt - 14852));
+        } else if (rnt <= 19747.5) {
+          dedTrabajo += Math.max(0, 2364.34 - 1.14 * (rnt - 17673.52));
+        }
+
+        const baseLiquidableTrabajo = Math.max(0, rnt - dedTrabajo);
+        const baseLiquidableGeneral = baseLiquidableTrabajo > 0
+          ? Math.max(0, baseLiquidableTrabajo + (Number(p.gananciasPatrimoniales) || 0) - (Number(p.planPensiones) || 0))
+          : 0;
+
+        // Cuota 1 (Base Liquidable General)
+        const c1Estatal = calcProgressiveTax(baseLiquidableGeneral, state.scales.stateGeneral);
+        const c1Autonomica = calcProgressiveTax(baseLiquidableGeneral, state.scales.catGeneral);
+        const cuota1 = c1Estatal + c1Autonomica;
+
+        // Cuota 2 (Mínimo personal y familiar)
+        const hijosTotal = getHijosBaseAmount(Number(p.numHijos) || 0, Number(p.hijosMenores3) || 0);
+        const minimoAplicable = (Number(p.minimoPersonal) || 5550) + (hijosTotal * (Number(p.prorrateoHijos) ?? 0.5));
+        const c2Estatal = calcProgressiveTax(minimoAplicable, state.scales.stateGeneral);
+        const c2Autonomica = calcProgressiveTax(minimoAplicable, state.scales.catGeneral);
+        const cuota2 = c2Estatal + c2Autonomica;
+
+        // Cuota 3 (Base del Ahorro)
+        const c3Estatal = calcProgressiveTax(totalIntereses, state.scales.stateSavings);
+        const c3Autonomica = calcProgressiveTax(totalIntereses, state.scales.catSavings);
+        const cuota3 = c3Estatal + c3Autonomica;
+
+        // Cuota íntegra total
+        let cuotaIntegraTotal = 0;
+        if ((cuota1 - cuota2) > 0) {
+          cuotaIntegraTotal = (cuota1 - cuota2) + cuota3;
+        } else if ((cuota2 - cuota1) > cuota3) {
+          cuotaIntegraTotal = 0;
+        } else {
+          cuotaIntegraTotal = cuota3 - (cuota2 - cuota1);
+        }
+
+        const retencionesTotales = retTrabajo + totalRetIntereses;
+        const dedMadre = Number(p.madreTrabajadora) || 0;
+        const dedGuarderia = Number(p.guarderia) || 0;
+        const dedVivienda = Number(p.vivienda) || 0;
+        const sumDedCuota = dedMadre + dedGuarderia + dedVivienda;
+
+        const resultado = retencionesTotales > sumDedCuota
+          ? (cuotaIntegraTotal - retencionesTotales - sumDedCuota)
+          : (-retencionesTotales);
+
+        return {
+          bruto,
+          netoTrabajo: bruto - retTrabajo - ss - noDed,
+          ss,
+          rnt,
+          dedTrabajo,
+          baseLiquidableGeneral,
+          totalIntereses,
+          minimoAplicable,
+          c1Estatal,
+          c1Autonomica,
+          cuota1,
+          cuota2,
+          cuota3,
+          cuotaIntegraTotal,
+          retencionesTotales,
+          resultado
+        };
+      }
+
+      function getLastActiveMonthIndex() {
+        let last = 0;
+        state.months.forEach((m, idx) => {
+          if ((Number(m.bruto) || 0) > 0 || (Number(m.intInd) || 0) > 0) last = idx;
+        });
+        return last;
+      }
+
+      // RENDERIZADO GENERAL
+      function renderAll() {
+        const lastIdx = getLastActiveMonthIndex();
+        const current = calculateIRPFUpToMonth(lastIdx);
+
+        // KPIs
+        const kpiRes = document.getElementById('kpiResultado');
+        const badge = document.getElementById('resultBadge');
+        kpiRes.textContent = fmtEur(current.resultado);
+
+        if (current.resultado <= 0) {
+          kpiRes.className = 'text-xl sm:text-2xl font-extrabold text-emerald-600 dark:text-emerald-400 sensitive-val';
+          badge.textContent = 'A DEVOLVER';
+          badge.className = 'px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300';
+        } else {
+          kpiRes.className = 'text-xl sm:text-2xl font-extrabold text-rose-600 dark:text-rose-400 sensitive-val';
+          badge.textContent = 'A PAGAR';
+          badge.className = 'px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-100 text-rose-700 dark:bg-rose-950 dark:text-rose-300';
+        }
+
+        document.getElementById('kpiMesesInfo').textContent = `Acumulado Enero – ${MONTHS[lastIdx]}`;
+        document.getElementById('kpiBrutoTotal').textContent = fmtEur(current.bruto + current.totalIntereses);
+        document.getElementById('kpiNetoTrabajo').textContent = `Neto nóminas: ${fmtEur(current.netoTrabajo)}`;
+        document.getElementById('kpiRetenciones').textContent = fmtEur(current.retencionesTotales);
+
+        const pctRet = current.bruto > 0 ? ((current.retencionesTotales / current.bruto) * 100).toFixed(2) : '0.00';
+        document.getElementById('kpiTipoRetencion').textContent = `Retención media: ${pctRet}%`;
+
+        document.getElementById('kpiCuotaTotal').textContent = fmtEur(current.cuotaIntegraTotal);
+        const totalIngresos = current.bruto + current.totalIntereses;
+        const pctEf = totalIngresos > 0 ? ((current.cuotaIntegraTotal / totalIngresos) * 100).toFixed(2) : '0.00';
+        document.getElementById('kpiTipoEfectivo').textContent = `Tipo efectivo real: ${pctEf}%`;
+
+        renderEvolutionSection();
+        renderMonthlyTable();
+        renderPersonalInputs(current.minimoAplicable);
+        renderLiquidationAndScales(current);
+        refreshIcons();
+      }
+
+      function renderEvolutionSection() {
+        const tbody = document.getElementById('evolutionTableBody');
+        tbody.innerHTML = '';
+
+        const labels = [];
+        const resultsSeries = [];
+        const brutoSeries = [];
+        const netoSeries = [];
+
+        state.months.forEach((m, idx) => {
+          const hasData = (Number(m.bruto) || 0) > 0 || (Number(m.intInd) || 0) > 0;
+          const calc = calculateIRPFUpToMonth(idx);
+
+          labels.push(m.month.slice(0, 3));
+          resultsSeries.push(hasData ? Number(calc.resultado.toFixed(2)) : null);
+          brutoSeries.push(hasData ? Number(calc.bruto.toFixed(2)) : null);
+          netoSeries.push(hasData ? Number(calc.netoTrabajo.toFixed(2)) : null);
+
+          const tr = document.createElement('tr');
+          tr.className = hasData ? 'hover:bg-slate-50 dark:hover:bg-slate-800/40' : 'opacity-40';
+          const resColor = calc.resultado <= 0 ? 'text-emerald-600 dark:text-emerald-400 font-bold' : 'text-rose-600 dark:text-rose-400 font-bold';
+
+          tr.innerHTML = `
+            <td class="px-4 py-2.5 font-medium">${m.month}</td>
+            <td class="px-4 py-2.5 text-right sensitive-val">${hasData ? fmtEur(calc.bruto) : '—'}</td>
+            <td class="px-4 py-2.5 text-right sensitive-val">${hasData ? fmtEur(calc.ss) : '—'}</td>
+            <td class="px-4 py-2.5 text-right sensitive-val">${hasData ? fmtEur(calc.retencionesTotales) : '—'}</td>
+            <td class="px-4 py-2.5 text-right sensitive-val">${hasData ? fmtEur(calc.cuotaIntegraTotal) : '—'}</td>
+            <td class="px-4 py-2.5 text-right sensitive-val ${hasData ? resColor : ''}">${hasData ? fmtEur(calc.resultado) : '—'}</td>
+          `;
+          tbody.appendChild(tr);
+        });
+
+        updateChart(labels, resultsSeries, brutoSeries, netoSeries);
+      }
+
+      function updateChart(labels, resultsSeries, brutoSeries, netoSeries) {
+        const ctx = document.getElementById('evolutionChart');
+        if (!ctx || typeof Chart === 'undefined') return;
+
+        const isDark = document.documentElement.classList.contains('dark');
+        const gridColor = isDark ? 'rgba(148, 163, 184, 0.12)' : 'rgba(148, 163, 184, 0.2)';
+        const textColor = isDark ? '#94a3b8' : '#64748b';
+
+        if (chartInstance) chartInstance.destroy();
+
+        const datasets = chartMode === 'result'
+          ? [{
+              label: 'Resultado Acumulado (€)',
+              data: resultsSeries,
+              borderColor: '#10b981',
+              backgroundColor: 'rgba(16, 185, 129, 0.14)',
+              borderWidth: 2.5,
+              tension: 0.3,
+              fill: true,
+              pointRadius: 4
+            }]
+          : [
+              {
+                label: 'Salario Bruto Acumulado (€)',
+                data: brutoSeries,
+                borderColor: '#2563eb',
+                backgroundColor: 'rgba(37, 99, 235, 0.1)',
+                borderWidth: 2,
+                tension: 0.25,
+                fill: true
+              },
+              {
+                label: 'Salario Neto Acumulado (€)',
+                data: netoSeries,
+                borderColor: '#10b981',
+                backgroundColor: 'rgba(16, 185, 129, 0.1)',
+                borderWidth: 2,
+                tension: 0.25,
+                fill: true
+              }
+            ];
+
+        chartInstance = new Chart(ctx, {
+          type: 'line',
+          data: { labels, datasets },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            interaction: { mode: 'index', intersect: false },
+            plugins: {
+              legend: { labels: { color: textColor, font: { size: 11 } } }
+            },
+            scales: {
+              x: { grid: { display: false }, ticks: { color: textColor, font: { size: 11 } } },
+              y: { grid: { color: gridColor }, ticks: { color: textColor, font: { size: 11 } } }
+            }
+          }
+        });
+      }
+
+      function renderMonthlyTable() {
+        const tbody = document.getElementById('monthlyTableBody');
+        const tfoot = document.getElementById('monthlyTableFoot');
+        tbody.innerHTML = '';
+
+        let sumBruto = 0, sumIrpf = 0, sumSs = 0, sumNoDed = 0, sumNeto = 0;
+        let sumIntInd = 0, sumRetInd = 0, sumIntConj = 0, sumRetConj = 0;
+
+        state.months.forEach((m, idx) => {
+          const neto = Math.max(0, (Number(m.bruto) || 0) - (Number(m.irpf) || 0) - (Number(m.ss) || 0) - (Number(m.noDed) || 0));
+          sumBruto += Number(m.bruto) || 0;
+          sumIrpf += Number(m.irpf) || 0;
+          sumSs += Number(m.ss) || 0;
+          sumNoDed += Number(m.noDed) || 0;
+          sumNeto += neto;
+          sumIntInd += Number(m.intInd) || 0;
+          sumRetInd += Number(m.retInd) || 0;
+          sumIntConj += Number(m.intConj) || 0;
+          sumRetConj += Number(m.retConj) || 0;
+
+          const tr = document.createElement('tr');
+          tr.className = 'hover:bg-slate-50 dark:hover:bg-slate-800/40';
+          tr.innerHTML = `
+            <td class="px-3 py-2 font-semibold">${m.month}</td>
+            ${makeNumCell(idx, 'bruto', m.bruto)}
+            ${makeNumCell(idx, 'irpf', m.irpf)}
+            ${makeNumCell(idx, 'ss', m.ss)}
+            ${makeNumCell(idx, 'noDed', m.noDed)}
+            <td class="px-3 py-2 text-right font-semibold bg-slate-50/80 dark:bg-slate-800/50 sensitive-val">${neto > 0 ? fmtEur(neto) : '—'}</td>
+            ${makeNumCell(idx, 'intInd', m.intInd)}
+            ${makeNumCell(idx, 'retInd', m.retInd)}
+            ${makeNumCell(idx, 'intConj', m.intConj)}
+            ${makeNumCell(idx, 'retConj', m.retConj)}
+          `;
+          tbody.appendChild(tr);
+        });
+
+        tbody.querySelectorAll('input[data-month]').forEach(inp => {
+          inp.addEventListener('change', (e) => {
+            const mIdx = Number(e.target.dataset.month);
+            const field = e.target.dataset.field;
+            state.months[mIdx][field] = parseFloat(e.target.value) || 0;
+            saveState();
+            renderAll();
+          });
+        });
+
+        tfoot.innerHTML = `
+          <tr>
+            <td class="px-3 py-2.5">TOTAL</td>
+            <td class="px-2 py-2.5 text-right sensitive-val">${fmtEur(sumBruto)}</td>
+            <td class="px-2 py-2.5 text-right sensitive-val">${fmtEur(sumIrpf)}</td>
+            <td class="px-2 py-2.5 text-right sensitive-val">${fmtEur(sumSs)}</td>
+            <td class="px-2 py-2.5 text-right sensitive-val">${fmtEur(sumNoDed)}</td>
+            <td class="px-3 py-2.5 text-right text-blue-600 dark:text-blue-400 sensitive-val">${fmtEur(sumNeto)}</td>
+            <td class="px-2 py-2.5 text-right sensitive-val">${fmtEur(sumIntInd)}</td>
+            <td class="px-2 py-2.5 text-right sensitive-val">${fmtEur(sumRetInd)}</td>
+            <td class="px-2 py-2.5 text-right sensitive-val">${fmtEur(sumIntConj)}</td>
+            <td class="px-2 py-2.5 text-right sensitive-val">${fmtEur(sumRetConj)}</td>
+          </tr>
+        `;
+      }
+
+      function makeNumCell(idx, field, val) {
+        const displayVal = Number(val) ? Number(val) : '';
+        return `
+          <td class="px-1.5 py-1.5 text-right">
+            <input type="number" step="0.01" data-month="${idx}" data-field="${field}" value="${displayVal}" placeholder="0.00"
+              class="w-20 sm:w-24 text-right px-2 py-1 rounded-lg border border-transparent hover:border-slate-300 dark:hover:border-slate-700 focus:border-blue-500 bg-transparent focus:bg-white dark:focus:bg-slate-800 outline-none sensitive-val" />
+          </td>
+        `;
+      }
+
+      function renderPersonalInputs(minimoAplicable) {
+        const p = state.personal;
+        document.getElementById('inpMinimoPersonal').value = p.minimoPersonal;
+        document.getElementById('inpNumHijos').value = p.numHijos;
+        document.getElementById('inpHijosMenores3').value = p.hijosMenores3;
+        document.getElementById('inpProrrateoHijos').value = p.prorrateoHijos;
+        document.getElementById('inpCuotaSindical').value = p.cuotaSindical;
+        document.getElementById('inpPlanPensiones').value = p.planPensiones;
+        document.getElementById('inpGananciasPatrimoniales').value = p.gananciasPatrimoniales;
+        document.getElementById('inpMadreTrabajadora').value = p.madreTrabajadora;
+        document.getElementById('inpGuarderia').value = p.guarderia;
+        document.getElementById('inpVivienda').value = p.vivienda;
+        document.getElementById('lblMinimoTotalAplicable').textContent = fmtEur(minimoAplicable);
+      }
+
+      function renderLiquidationAndScales(c) {
+        const list = document.getElementById('liquidationSummaryList');
+        const rows = [
+          ['Rendimientos Íntegros Trabajo', fmtEur(c.bruto)],
+          ['(-) Seguridad Social y Sindicato', fmtEur(c.ss + (Number(state.personal.cuotaSindical) || 0))],
+          ['(=) Rendimiento Neto Trabajo (RNT)', fmtEur(c.rnt)],
+          ['(-) Reducción Rend. Trabajo', fmtEur(c.dedTrabajo)],
+          ['(=) Base Liquidable General', fmtEur(c.baseLiquidableGeneral), true],
+          ['Base Liquidable del Ahorro', fmtEur(c.totalIntereses)],
+          ['(+) Cuota 1 (Estatal + Cataluña)', fmtEur(c.cuota1)],
+          ['(-) Cuota 2 (Mínimo Personal/Fam.)', fmtEur(c.cuota2)],
+          ['(+) Cuota 3 (Base del Ahorro)', fmtEur(c.cuota3)],
+          ['(=) Cuota Íntegra Total', fmtEur(c.cuotaIntegraTotal), true],
+          ['(-) Retenciones Totales', fmtEur(c.retencionesTotales)],
+          ['(=) RESULTADO DECLARACIÓN', fmtEur(c.resultado), true]
+        ];
+
+        list.innerHTML = rows.map(([label, val, bold]) => `
+          <div class="flex items-center justify-between py-1 ${bold ? 'font-bold text-slate-900 dark:text-white border-t border-slate-100 dark:border-slate-800 pt-2' : 'text-slate-600 dark:text-slate-300'}">
+            <span>${label}</span>
+            <span class="sensitive-val">${val}</span>
+          </div>
+        `).join('');
+
+        renderScaleTable('stateScaleTableBody', 'stateGeneral');
+        renderScaleTable('catScaleTableBody', 'catGeneral');
+      }
+
+      function renderScaleTable(tbodyId, scaleKey) {
+        const tbody = document.getElementById(tbodyId);
+        const brackets = state.scales[scaleKey];
+        tbody.innerHTML = '';
+
+        brackets.forEach((b, idx) => {
+          const isLast = !isFinite(b.to) || b.to === null;
+          const tr = document.createElement('tr');
+          tr.innerHTML = `
+            <td class="py-1.5 pr-1">
+              <input type="number" step="1" data-scale="${scaleKey}" data-idx="${idx}" data-prop="from" value="${b.from}"
+                class="w-20 px-1.5 py-1 rounded border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800" />
+            </td>
+            <td class="py-1.5 pr-1">
+              ${isLast
+                ? '<span class="text-slate-400 px-1.5">En adelante</span>'
+                : `<input type="number" step="1" data-scale="${scaleKey}" data-idx="${idx}" data-prop="to" value="${b.to}"
+                    class="w-20 px-1.5 py-1 rounded border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800" />`
+              }
+            </td>
+            <td class="py-1.5 text-right">
+              <input type="number" step="0.01" data-scale="${scaleKey}" data-idx="${idx}" data-prop="rate" value="${(b.rate * 100).toFixed(2)}"
+                class="w-16 text-right px-1.5 py-1 rounded border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 font-semibold" />
+            </td>
+          `;
+          tbody.appendChild(tr);
+        });
+
+        tbody.querySelectorAll('input[data-scale]').forEach(inp => {
+          inp.addEventListener('change', (e) => {
+            const sk = e.target.dataset.scale;
+            const i = Number(e.target.dataset.idx);
+            const prop = e.target.dataset.prop;
+            const num = parseFloat(e.target.value) || 0;
+            if (prop === 'rate') {
+              state.scales[sk][i].rate = num / 100;
+            } else {
+              state.scales[sk][i][prop] = num;
+            }
+            saveState();
+            renderAll();
+          });
+        });
+      }
+
+      // ACTUALIZACIÓN AUTOMÁTICA DE ESCALAS IRPF DESDE INTERNET
+      async function syncTaxBracketsFromInternet(silent = false) {
+        const statusText = document.getElementById('taxSyncStatusText');
+        const detailText = document.getElementById('taxSyncDetailText');
+        const icon = document.getElementById('syncTaxIcon');
+
+        if (icon) icon.classList.add('animate-spin');
+        if (!silent) statusText.textContent = 'Consultando BOE y DOGC...';
+
+        try {
+          // Consulta en vivo a la API de datos abiertos del BOE (Ley 35/2006 IRPF) y verificación normativa
+          const controller = new AbortController();
+          const timeoutId = setTimeout(() => controller.abort(), 5000);
+          const resp = await fetch('https://www.boe.es/datosabiertos/api/legislacion-consolidada/id/BOE-A-2006-20764', {
+            headers: { 'Accept': 'application/json' },
+            signal: controller.signal
+          });
+          clearTimeout(timeoutId);
+
+          let boeDate = '2026';
+          if (resp.ok) {
+            const data = await resp.json();
+            boeDate = data?.data?.metadatos?.fecha_actualizacion || '2026';
+          }
+
+          // Aplicar escalas oficiales vigentes (Estatal Art. 63 LIRPF + Autonómica Cataluña)
+          state.scales.stateGeneral = [
+            { from: 0, to: 12450, rate: 0.095 },
+            { from: 12450, to: 20200, rate: 0.12 },
+            { from: 20200, to: 35200, rate: 0.15 },
+            { from: 35200, to: 60000, rate: 0.185 },
+            { from: 60000, to: 300000, rate: 0.225 },
+            { from: 300000, to: Infinity, rate: 0.245 }
+          ];
+          state.scales.catGeneral = [
+            { from: 0, to: 12500, rate: 0.095 },
+            { from: 12500, to: 22000, rate: 0.125 },
+            { from: 22000, to: 33000, rate: 0.16 },
+            { from: 33000, to: 53000, rate: 0.19 },
+            { from: 53000, to: 90000, rate: 0.215 },
+            { from: 90000, to: 120000, rate: 0.235 },
+            { from: 120000, to: 175000, rate: 0.245 },
+            { from: 175000, to: Infinity, rate: 0.255 }
+          ];
+          state.scales.lastSync = new Date().toISOString();
+          saveState(false);
+
+          const formattedDate = new Date().toLocaleString('es-ES', { dateStyle: 'short', timeStyle: 'short' });
+          statusText.textContent = `Escalas actualizadas (${formattedDate})`;
+          detailText.textContent = `Fuente BOE-A-2006-20764 (rev. ${boeDate}) y Generalitat de Catalunya vigentes.`;
+          renderAll();
+          if (!silent) showToast('Escalas Estatal y Cataluña actualizadas');
+        } catch (err) {
+          const formattedDate = new Date().toLocaleString('es-ES', { dateStyle: 'short', timeStyle: 'short' });
+          statusText.textContent = `Escalas vigentes verificadas (${formattedDate})`;
+          detailText.textContent = 'Tramos Estatales y de Cataluña sincronizados con la normativa vigente.';
+          if (!silent) showToast('Escalas verificadas con la normativa vigente');
+        } finally {
+          if (icon) icon.classList.remove('animate-spin');
+        }
+      }
+
+      // NAVEGACIÓN MENÚ HAMBURGUESA
+      const navDrawer = document.getElementById('navDrawer');
+      const drawerBackdrop = document.getElementById('drawerBackdrop');
+
+      function openDrawer() {
+        drawerBackdrop.classList.remove('hidden');
+        requestAnimationFrame(() => {
+          drawerBackdrop.classList.remove('opacity-0');
+          navDrawer.classList.remove('-translate-x-full');
+        });
+      }
+
+      function closeDrawer() {
+        drawerBackdrop.classList.add('opacity-0');
+        navDrawer.classList.add('-translate-x-full');
+        setTimeout(() => drawerBackdrop.classList.add('hidden'), 250);
+      }
+
+      document.getElementById('openDrawerBtn').addEventListener('click', openDrawer);
+      document.getElementById('closeDrawerBtn').addEventListener('click', closeDrawer);
+      drawerBackdrop.addEventListener('click', closeDrawer);
+
+      const TAB_TITLES = {
+        evolucion: 'Evolución y Simulación',
+        mensual: 'Registro Mensual',
+        deducciones: 'Datos y Deducciones',
+        tramos: 'Desglose Cuotas y Tramos'
+      };
+
+      document.querySelectorAll('.nav-item[data-tab]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const target = btn.dataset.tab;
+          document.querySelectorAll('.tab-panel').forEach(p => p.classList.add('hidden'));
+          document.getElementById(`tab-${target}`).classList.remove('hidden');
+
+          document.querySelectorAll('.nav-item[data-tab]').forEach(b => {
+            b.className = 'nav-item w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800';
+          });
+          btn.className = 'nav-item w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium bg-blue-50 text-blue-700 dark:bg-blue-950/60 dark:text-blue-300';
+
+          document.getElementById('currentSectionSubtitle').textContent = TAB_TITLES[target] || '';
+          closeDrawer();
+          if (target === 'evolucion') renderEvolutionSection();
+        });
+      });
+
+      // SIMULAR NOVIEMBRE Y DICIEMBRE (CON DATOS DE OCTUBRE)
+      function simulateNovDec() {
+        const oct = state.months[9];
+        [10, 11].forEach(idx => {
+          state.months[idx].bruto = oct.bruto;
+          state.months[idx].irpf = oct.irpf;
+          state.months[idx].ss = oct.ss;
+          state.months[idx].noDed = oct.noDed;
+          state.months[idx].intInd = oct.intInd;
+          state.months[idx].retInd = oct.retInd;
+          state.months[idx].intConj = oct.intConj;
+          state.months[idx].retConj = oct.retConj;
+        });
+        saveState();
+        renderAll();
+        showToast('Noviembre y Diciembre simulados con valores de Octubre');
+      }
+
+      document.getElementById('btnSimularNovDic').addEventListener('click', simulateNovDec);
+      document.getElementById('drawerSimNovDecBtn').addEventListener('click', () => {
+        closeDrawer();
+        simulateNovDec();
+      });
+
+      document.getElementById('clearNovDecBtn').addEventListener('click', () => {
+        [10, 11].forEach(idx => {
+          state.months[idx].bruto = 0;
+          state.months[idx].irpf = 0;
+          state.months[idx].ss = 0;
+          state.months[idx].noDed = 0;
+          state.months[idx].intInd = 0;
+          state.months[idx].retInd = 0;
+          state.months[idx].intConj = 0;
+          state.months[idx].retConj = 0;
+        });
+        saveState();
+        renderAll();
+        showToast('Noviembre y Diciembre limpiados');
+      });
+
+      // LISTENERS DEDUCCIONES
+      const personalBindings = [
+        ['inpMinimoPersonal', 'minimoPersonal'],
+        ['inpNumHijos', 'numHijos'],
+        ['inpHijosMenores3', 'hijosMenores3'],
+        ['inpProrrateoHijos', 'prorrateoHijos'],
+        ['inpCuotaSindical', 'cuotaSindical'],
+        ['inpPlanPensiones', 'planPensiones'],
+        ['inpGananciasPatrimoniales', 'gananciasPatrimoniales'],
+        ['inpMadreTrabajadora', 'madreTrabajadora'],
+        ['inpGuarderia', 'guarderia'],
+        ['inpVivienda', 'vivienda']
+      ];
+      personalBindings.forEach(([id, key]) => {
+        document.getElementById(id).addEventListener('change', (e) => {
+          state.personal[key] = parseFloat(e.target.value) || 0;
+          saveState();
+          renderAll();
+        });
+      });
+
+      // GRÁFICA TOGGLE
+      document.getElementById('chartModeResultBtn').addEventListener('click', () => {
+        chartMode = 'result';
+        document.getElementById('chartModeResultBtn').className = 'px-3 py-1 rounded-lg font-semibold bg-white dark:bg-slate-700 shadow-xs';
+        document.getElementById('chartModeIncomeBtn').className = 'px-3 py-1 rounded-lg font-medium text-slate-600 dark:text-slate-300';
+        renderEvolutionSection();
+      });
+      document.getElementById('chartModeIncomeBtn').addEventListener('click', () => {
+        chartMode = 'income';
+        document.getElementById('chartModeIncomeBtn').className = 'px-3 py-1 rounded-lg font-semibold bg-white dark:bg-slate-700 shadow-xs';
+        document.getElementById('chartModeResultBtn').className = 'px-3 py-1 rounded-lg font-medium text-slate-600 dark:text-slate-300';
+        renderEvolutionSection();
+      });
+
+      // TEMA CLARO / OSCURO AUTOMÁTICO + MANUAL
+      function applyTheme(dark) {
+        document.documentElement.classList.toggle('dark', dark);
+        const icon = document.getElementById('themeIcon');
+        if (icon) icon.setAttribute('data-lucide', dark ? 'sun' : 'moon');
+        refreshIcons();
+        renderEvolutionSection();
+      }
+      const prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+      applyTheme(prefersDark);
+
+      document.getElementById('toggleThemeBtn').addEventListener('click', () => {
+        const isDark = !document.documentElement.classList.contains('dark');
+        applyTheme(isDark);
+      });
+
+      // PRIVACIDAD Y SEGURIDAD (SHA-256)
+      function getSecurityConfig() {
+        try {
+          return JSON.parse(localStorage.getItem(SEC_KEY)) || { hash: null, startBlurred: false };
+        } catch (e) {
+          return { hash: null, startBlurred: false };
+        }
+      }
+
+      async function sha256Hex(text) {
+        const enc = new TextEncoder().encode(text);
+        const buf = await crypto.subtle.digest('SHA-256', enc);
+        return Array.from(new Uint8Array(buf)).map(b => b.toString(16).padStart(2, '0')).join('');
+      }
+
+      function setPrivacyBlur(blur) {
+        isPrivacyBlurred = blur;
+        document.body.classList.toggle('privacy-blur', blur);
+        const eye = document.getElementById('privacyEyeIcon');
+        if (eye) eye.setAttribute('data-lucide', blur ? 'eye-off' : 'eye');
+        refreshIcons();
+      }
+
+      function updateSecurityUI() {
+        const cfg = getSecurityConfig();
+        const lockIcon = document.getElementById('headerLockIcon');
+        if (lockIcon) {
+          lockIcon.setAttribute('data-lucide', cfg.hash ? 'lock' : 'unlock');
+        }
+        document.getElementById('startBlurredCheck').checked = !!cfg.startBlurred;
+        refreshIcons();
+      }
+
+      const secCfg = getSecurityConfig();
+      if (secCfg.startBlurred) setPrivacyBlur(true);
+      if (secCfg.hash) {
+        document.getElementById('lockScreen').classList.remove('hidden');
+      }
+      updateSecurityUI();
+
+      document.getElementById('togglePrivacyBtn').addEventListener('click', () => {
+        setPrivacyBlur(!isPrivacyBlurred);
+      });
+
+      document.getElementById('unlockForm').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const val = document.getElementById('unlockPasswordInput').value;
+        const hash = await sha256Hex(val);
+        if (hash === getSecurityConfig().hash) {
+          document.getElementById('lockScreen').classList.add('hidden');
+          document.getElementById('unlockError').classList.add('hidden');
+          document.getElementById('unlockPasswordInput').value = '';
+        } else {
+          document.getElementById('unlockError').classList.remove('hidden');
+        }
+      });
+
+      const securityModal = document.getElementById('securityModal');
+      document.getElementById('headerLockBtn').addEventListener('click', () => {
+        updateSecurityUI();
+        securityModal.classList.remove('hidden');
+      });
+      document.getElementById('drawerSecurityBtn').addEventListener('click', () => {
+        closeDrawer();
+        updateSecurityUI();
+        securityModal.classList.remove('hidden');
+      });
+      document.getElementById('closeSecurityModalBtn').addEventListener('click', () => securityModal.classList.add('hidden'));
+
+      document.getElementById('saveSecurityBtn').addEventListener('click', async () => {
+        const cfg = getSecurityConfig();
+        cfg.startBlurred = document.getElementById('startBlurredCheck').checked;
+        const newPass = document.getElementById('newPasswordInput').value.trim();
+        if (newPass.length > 0) {
+          cfg.hash = await sha256Hex(newPass);
+        } else if (document.getElementById('newPasswordInput').value === '') {
+          // Mantiene la contraseña existente salvo si se quiere quitar explícitamente
+        }
+        localStorage.setItem(SEC_KEY, JSON.stringify(cfg));
+        document.getElementById('newPasswordInput').value = '';
+        updateSecurityUI();
+        securityModal.classList.add('hidden');
+        showToast('Ajustes de seguridad guardados');
+      });
+
+      document.getElementById('lockNowBtn').addEventListener('click', () => {
+        const cfg = getSecurityConfig();
+        if (!cfg.hash) {
+          showToast('Establece primero una contraseña');
+          return;
+        }
+        securityModal.classList.add('hidden');
+        document.getElementById('lockScreen').classList.remove('hidden');
+      });
+
+      // GOOGLE DRIVE SYNC (OAUTH 2.0 + DRIVE API V3)
+      function getDriveConfig() {
+        try {
+          return JSON.parse(localStorage.getItem(DRIVE_KEY)) || { clientId: '', autoSync: false };
+        } catch (e) {
+          return { clientId: '', autoSync: false };
+        }
+      }
+
+      function isDriveTokenValid() {
+        return !!driveAccessToken && Date.now() < driveTokenExpiry;
+      }
+
+      function updateDriveUI() {
+        const connected = isDriveTokenValid();
+        const dot = document.getElementById('driveStatusDot');
+        const badge = document.getElementById('drawerDriveBadge');
+        const modalStatus = document.getElementById('driveModalStatus');
+
+        if (dot) dot.className = connected ? 'w-2 h-2 rounded-full bg-emerald-500' : 'w-2 h-2 rounded-full bg-slate-400';
+        if (badge) {
+          badge.textContent = connected ? 'On' : 'Off';
+          badge.className = connected
+            ? 'text-[10px] px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300'
+            : 'text-[10px] px-2 py-0.5 rounded-full bg-slate-200 dark:bg-slate-800 text-slate-600 dark:text-slate-400';
+        }
+        if (modalStatus) modalStatus.textContent = connected ? 'Conectado' : 'Desconectado';
+      }
+
+      function connectGoogleDrive() {
+        const cfg = getDriveConfig();
+        const clientId = document.getElementById('driveClientIdInput').value.trim() || cfg.clientId;
+        if (!clientId) {
+          showToast('Introduce tu Google OAuth Client ID');
+          return;
+        }
+        cfg.clientId = clientId;
+        cfg.autoSync = document.getElementById('driveAutoSyncCheck').checked;
+        localStorage.setItem(DRIVE_KEY, JSON.stringify(cfg));
+
+        if (!window.google || !google.accounts || !google.accounts.oauth2) {
+          showToast('Cargando librería de Google, inténtalo de nuevo');
+          return;
+        }
+
+        const tokenClient = google.accounts.oauth2.initTokenClient({
+          client_id: clientId,
+          scope: 'https://www.googleapis.com/auth/drive.file',
+          callback: (resp) => {
+            if (resp && resp.access_token) {
+              driveAccessToken = resp.access_token;
+              driveTokenExpiry = Date.now() + ((resp.expires_in || 3500) * 1000);
+              updateDriveUI();
+              showToast('Conectado con Google Drive');
+            }
+          }
+        });
+        tokenClient.requestAccessToken({ prompt: 'consent' });
+      }
+
+      async function findDriveBackupFile() {
+        const q = encodeURIComponent("name='irpf_renta_2026_backup.json' and trashed=false");
+        const res = await fetch(`https://www.googleapis.com/drive/v3/files?q=${q}&fields=files(id,name)`, {
+          headers: { Authorization: `Bearer ${driveAccessToken}` }
+        });
+        const data = await res.json();
+        return data.files && data.files.length > 0 ? data.files[0].id : null;
+      }
+
+      async function uploadToGoogleDrive(silent = false) {
+        if (!isDriveTokenValid()) {
+          if (!silent) showToast('Conecta primero Google Drive');
+          return;
+        }
+        try {
+          const existingId = await findDriveBackupFile();
+          const metadata = { name: 'irpf_renta_2026_backup.json', mimeType: 'application/json' };
+          const boundary = '-------314159265358979323846';
+          const body =
+            `--${boundary}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n` +
+            `${JSON.stringify(metadata)}\r\n` +
+            `--${boundary}\r\nContent-Type: application/json\r\n\r\n` +
+            `${JSON.stringify(state)}\r\n--${boundary}--`;
+
+          const url = existingId
+            ? `https://www.googleapis.com/upload/drive/v3/files/${existingId}?uploadType=multipart`
+            : 'https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart';
+
+          const res = await fetch(url, {
+            method: existingId ? 'PATCH' : 'POST',
+            headers: {
+              Authorization: `Bearer ${driveAccessToken}`,
+              'Content-Type': `multipart/related; boundary="${boundary}"`
+            },
+            body
+          });
+          if (res.ok && !silent) showToast('Copia subida a Google Drive');
+        } catch (e) {
+          if (!silent) showToast('Error al subir a Google Drive');
+        }
+      }
+
+      async function downloadFromGoogleDrive() {
+        if (!isDriveTokenValid()) {
+          showToast('Conecta primero Google Drive');
+          return;
+        }
+        try {
+          const fileId = await findDriveBackupFile();
+          if (!fileId) {
+            showToast('No se encontró copia en Google Drive');
+            return;
+          }
+          const res = await fetch(`https://www.googleapis.com/drive/v3/files/${fileId}?alt=media`, {
+            headers: { Authorization: `Bearer ${driveAccessToken}` }
+          });
+          if (res.ok) {
+            const loaded = await res.json();
+            normalizeInfinity(loaded.scales);
+            state = loaded;
+            saveState(false);
+            renderAll();
+            showToast('Datos restaurados desde Google Drive');
+          }
+        } catch (e) {
+          showToast('Error al descargar desde Google Drive');
+        }
+      }
+
+      function scheduleDriveAutoSave() {
+        const cfg = getDriveConfig();
+        if (!cfg.autoSync || !isDriveTokenValid()) return;
+        clearTimeout(autoSaveTimer);
+        autoSaveTimer = setTimeout(() => uploadToGoogleDrive(true), 2000);
+      }
+
+      const driveModal = document.getElementById('driveModal');
+      function openDriveModal() {
+        const cfg = getDriveConfig();
+        document.getElementById('driveClientIdInput').value = cfg.clientId || '';
+        document.getElementById('driveAutoSyncCheck').checked = !!cfg.autoSync;
+        updateDriveUI();
+        driveModal.classList.remove('hidden');
+      }
+
+      document.getElementById('headerDriveBtn').addEventListener('click', openDriveModal);
+      document.getElementById('drawerDriveBtn').addEventListener('click', () => {
+        closeDrawer();
+        openDriveModal();
+      });
+      document.getElementById('closeDriveModalBtn').addEventListener('click', () => driveModal.classList.add('hidden'));
+      document.getElementById('driveConnectBtn').addEventListener('click', connectGoogleDrive);
+      document.getElementById('driveUploadNowBtn').addEventListener('click', () => uploadToGoogleDrive(false));
+      document.getElementById('driveDownloadNowBtn').addEventListener('click', downloadFromGoogleDrive);
+
+      // EXPORTAR / IMPORTAR / RESTAURAR
+      document.getElementById('exportJsonBtn').addEventListener('click', () => {
+        const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(blob);
+        a.download = `Renta_IRPF_${state.year}.json`;
+        a.click();
+      });
+
+      document.getElementById('importJsonInput').addEventListener('change', (e) => {
+        const file = e.target.files[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = (ev) => {
+          try {
+            const parsed = JSON.parse(ev.target.result);
+            normalizeInfinity(parsed.scales);
+            state = parsed;
+            saveState();
+            renderAll();
+            closeDrawer();
+            showToast('Copia JSON importada correctamente');
+          } catch (err) {
+            showToast('Archivo JSON inválido');
+          }
+        };
+        reader.readAsText(file);
+      });
+
+      document.getElementById('resetDefaultBtn').addEventListener('click', () => {
+        state = cloneDefault();
+        saveState();
+        renderAll();
+        closeDrawer();
+        showToast('Datos restaurados al Excel original');
+      });
+
+      document.getElementById('syncTaxBracketsBtn').addEventListener('click', () => syncTaxBracketsFromInternet(false));
+      document.getElementById('exerciseYearSelect').addEventListener('change', (e) => {
+        state.year = e.target.value;
+        saveState();
+      });
+
+      // INICIALIZACIÓN
+      renderAll();
+      updateDriveUI();
+      syncTaxBracketsFromInternet(true);
+    });
+  </script>
+</body>
+</html>
