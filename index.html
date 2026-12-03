@@ -1555,13 +1555,19 @@
         document.getElementById('lockScreen').classList.add('open');
       });
 
-      // GOOGLE DRIVE
+      // GOOGLE DRIVE (CONEXIÓN AUTOMÁTICA TRAS PRIMER REGISTRO)
       function getDriveCfg() {
         try {
-          return JSON.parse(localStorage.getItem(DRIVE_KEY)) || { clientId: '', autoSync: false };
+          return JSON.parse(localStorage.getItem(DRIVE_KEY)) || { clientId: '', autoSync: true, connectedOnce: false };
         } catch (e) {
-          return { clientId: '', autoSync: false };
+          return { clientId: '', autoSync: true, connectedOnce: false };
         }
+      }
+
+      function saveDriveCfg(cfg) {
+        try {
+          localStorage.setItem(DRIVE_KEY, JSON.stringify(cfg));
+        } catch (e) {}
       }
 
       function hasValidToken() {
@@ -1570,26 +1576,105 @@
 
       function refreshDriveUI() {
         const ok = hasValidToken();
+        const cfg = getDriveCfg();
         document.getElementById('headerDriveDot').classList.toggle('online', ok);
-        document.getElementById('drawerDriveStatus').textContent = ok ? 'On' : 'Off';
+        document.getElementById('drawerDriveStatus').textContent = ok ? 'On' : (cfg.clientId ? 'Listo' : 'Off');
       }
 
       function scheduleAutoDriveSave() {
         const cfg = getDriveCfg();
         if (!cfg.autoSync || !hasValidToken()) return;
         clearTimeout(autoSaveTimer);
-        autoSaveTimer = setTimeout(() => uploadDrive(true), 2000);
+        autoSaveTimer = setTimeout(() => uploadDrive(true), 1500);
       }
 
       const driveModal = document.getElementById('driveModal');
       function openDriveModal() {
         const cfg = getDriveCfg();
         document.getElementById('driveClientIdInput').value = cfg.clientId || '';
-        document.getElementById('driveAutoSyncCheck').checked = !!cfg.autoSync;
+        document.getElementById('driveAutoSyncCheck').checked = cfg.autoSync !== false;
         driveModal.classList.add('open');
       }
 
-      document.getElementById('headerDriveBtn').addEventListener('click', openDriveModal);
+      function ensureGoogleScript(cb) {
+        if (window.google && google.accounts && google.accounts.oauth2) {
+          cb();
+          return;
+        }
+        let s = document.querySelector('script[data-gsi="1"]');
+        if (!s) {
+          s = document.createElement('script');
+          s.src = 'https://accounts.google.com/gsi/client';
+          s.async = true;
+          s.dataset.gsi = '1';
+          document.head.appendChild(s);
+        }
+        s.addEventListener('load', cb, { once: true });
+      }
+
+      function requestDriveAuth(promptMode, onSuccess, silent = false) {
+        const cfg = getDriveCfg();
+        if (!cfg.clientId) {
+          if (!silent) openDriveModal();
+          return;
+        }
+        ensureGoogleScript(() => {
+          try {
+            const client = google.accounts.oauth2.initTokenClient({
+              client_id: cfg.clientId,
+              scope: 'https://www.googleapis.com/auth/drive.file',
+              callback: async (resp) => {
+                if (resp && resp.access_token) {
+                  driveToken = resp.access_token;
+                  driveExpiry = Date.now() + ((resp.expires_in || 3500) * 1000);
+                  cfg.connectedOnce = true;
+                  saveDriveCfg(cfg);
+                  refreshDriveUI();
+                  if (onSuccess) await onSuccess();
+                } else if (!silent && promptMode === 'none') {
+                  requestDriveAuth('', onSuccess, false);
+                }
+              },
+              error_callback: () => {
+                if (!silent && promptMode === 'none') {
+                  requestDriveAuth('', onSuccess, false);
+                } else if (!silent) {
+                  showToast('Revisa el Client ID o el origen autorizado en Google Cloud');
+                }
+              }
+            });
+            client.requestAccessToken({ prompt: promptMode });
+          } catch (e) {
+            if (!silent) showToast('Error iniciando sesión con Google');
+          }
+        });
+      }
+
+      // Clic rápido en el botón Drive: si ya está configurado, conecta/sincroniza directo sin pedir registro
+      function handleQuickDriveClick() {
+        const cfg = getDriveCfg();
+        if (!cfg.clientId) {
+          openDriveModal();
+          return;
+        }
+        if (hasValidToken()) {
+          openDriveModal();
+          return;
+        }
+        showToast('Conectando con Google Drive...');
+        requestDriveAuth('', async () => {
+          const fileId = await findBackupFile();
+          if (fileId) {
+            await downloadDrive(true);
+            showToast('Conectado y sincronizado con Google Drive');
+          } else {
+            await uploadDrive(true);
+            showToast('Conectado y copia creada en Google Drive');
+          }
+        }, false);
+      }
+
+      document.getElementById('headerDriveBtn').addEventListener('click', handleQuickDriveClick);
       document.getElementById('drawerDriveBtn').addEventListener('click', () => {
         closeDrawer();
         openDriveModal();
@@ -1600,38 +1685,17 @@
         const cfg = getDriveCfg();
         cfg.clientId = document.getElementById('driveClientIdInput').value.trim();
         cfg.autoSync = document.getElementById('driveAutoSyncCheck').checked;
-        localStorage.setItem(DRIVE_KEY, JSON.stringify(cfg));
+        saveDriveCfg(cfg);
 
         if (!cfg.clientId) {
           showToast('Introduce el Client ID');
           return;
         }
-        if (!window.google || !google.accounts || !google.accounts.oauth2) {
-          const s = document.createElement('script');
-          s.src = 'https://accounts.google.com/gsi/client';
-          s.async = true;
-          s.onload = () => initGoogleToken(cfg.clientId);
-          document.head.appendChild(s);
-        } else {
-          initGoogleToken(cfg.clientId);
-        }
+        requestDriveAuth('', async () => {
+          driveModal.classList.remove('open');
+          showToast('Conectado con Google Drive');
+        }, false);
       });
-
-      function initGoogleToken(clientId) {
-        const client = google.accounts.oauth2.initTokenClient({
-          client_id: clientId,
-          scope: 'https://www.googleapis.com/auth/drive.file',
-          callback: (resp) => {
-            if (resp && resp.access_token) {
-              driveToken = resp.access_token;
-              driveExpiry = Date.now() + ((resp.expires_in || 3500) * 1000);
-              refreshDriveUI();
-              showToast('Conectado con Google Drive');
-            }
-          }
-        });
-        client.requestAccessToken({ prompt: 'consent' });
-      }
 
       async function findBackupFile() {
         const q = encodeURIComponent("name='irpf_renta_2026_backup.json' and trashed=false");
@@ -1679,15 +1743,15 @@ ${JSON.stringify(state)}
         }
       }
 
-      async function downloadDrive() {
+      async function downloadDrive(silent = false) {
         if (!hasValidToken()) {
-          showToast('Conecta Google Drive primero');
+          if (!silent) showToast('Conecta Google Drive primero');
           return;
         }
         try {
           const id = await findBackupFile();
           if (!id) {
-            showToast('No hay copia en Drive');
+            if (!silent) showToast('No hay copia en Drive');
             return;
           }
           const res = await fetch(`https://www.googleapis.com/drive/v3/files/${id}?alt=media`, {
@@ -1697,10 +1761,10 @@ ${JSON.stringify(state)}
             state = await res.json();
             saveState(false);
             renderAll();
-            showToast('Datos descargados de Drive');
+            if (!silent) showToast('Datos descargados de Drive');
           }
         } catch (e) {
-          showToast('Error al descargar de Drive');
+          if (!silent) showToast('Error al descargar de Drive');
         }
       }
 
@@ -1748,6 +1812,11 @@ ${JSON.stringify(state)}
       renderAll();
       refreshDriveUI();
       syncScalesFromWeb(true);
+      if (getDriveCfg().clientId && getDriveCfg().connectedOnce) {
+        requestDriveAuth('none', async () => {
+          await downloadDrive(true);
+        }, true);
+      }
     })();
   </script>
 </body>
